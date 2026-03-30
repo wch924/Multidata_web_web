@@ -1,0 +1,1376 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue3 蓝牙心率带数据可视化与本地存储实现方案</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1e293b;
+            --secondary: #475569;
+            --accent: #3b82f6;
+            --surface: #f8fafc;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            color: var(--text);
+            overflow-x: hidden;
+            word-break: break-word;
+        }
+
+        .serif {
+            font-family: 'Crimson Text', serif;
+        }
+
+        .hero-gradient {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(71, 85, 105, 0.9) 100%);
+        }
+
+        .card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .tech-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid var(--border);
+        }
+
+        .implementation-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 1024px) {
+            .implementation-grid {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        .step-indicator {
+            background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+            color: white;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .progress-line {
+            background: linear-gradient(90deg, var(--accent) 0%, #2563eb 100%);
+            height: 2px;
+            border-radius: 1px;
+        }
+
+        .citation {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+            border-bottom: 1px dotted var(--accent);
+        }
+
+        .citation:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .feature-icon {
+            background: linear-gradient(135deg, var(--accent) 0%, #60a5fa 100%);
+            color: white;
+            width: 3rem;
+            height: 3rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 768px) {
+            .hero-gradient .grid {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+            }
+            .hero-gradient h1 {
+                font-size: 2.5rem;
+                line-height: 1.2;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+            }
+            .bento-grid > div {
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero-gradient .px-8 {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            .hero-gradient h1 {
+                font-size: 2rem;
+            }
+            .hero-gradient .text-xl {
+                font-size: 1rem;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+        }
+    </style>
+  </head>
+
+  <body class="min-h-screen">
+    <!-- Hero Section -->
+    <section class="relative h-[62vh] overflow-hidden">
+      <div class="absolute inset-0">
+        <img src="https://kimi-img.moonshot.cn/pub/icon/spinner.svg" alt="心率监测技术概念图" class="w-full h-full object-cover opacity-20" size="wallpaper" aspect="wide" query="心率监测技术" referrerpolicy="no-referrer" />
+      </div>
+      <div class="hero-gradient absolute inset-0"></div>
+
+      <div class="relative z-10 h-full flex items-center">
+        <div class="max-w-7xl mx-auto px-8 w-full">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+            <div class="space-y-6">
+              <h1 class="text-3xl md:text-5xl lg:text-6xl font-bold text-white leading-tight">
+                <em class="serif italic">Vue3 蓝牙心率带</em>
+                <br>
+                <span class="text-blue-300">数据可视化与存储</span>
+              </h1>
+              <p class="text-lg md:text-xl text-blue-100 leading-relaxed max-w-2xl">
+                基于现代 Web 技术栈，实现实时心率数据监测、动态曲线展示与本地 CSV 文件存储的完整解决方案
+              </p>
+            </div>
+
+            <div class="bento-grid grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-heartbeat text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">实时监测</h3>
+                <p class="text-sm text-gray-600">蓝牙心率带数据实时采集与处理</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-chart-line text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">动态可视化</h3>
+                <p class="text-sm text-gray-600">ECharts 实时曲线图表渲染</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-save text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">本地存储</h3>
+                <p class="text-sm text-gray-600">CSV 格式数据文件导出</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-mobile-alt text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">响应式设计</h3>
+                <p class="text-sm text-gray-600">跨设备适配与优化</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-8 py-16 space-y-16">
+
+      <!-- Core Implementation -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">核心功能实现</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            基于 Vue3 Composition API 的响应式数据管理与 ECharts 动态图表渲染
+          </p>
+        </div>
+
+        <div class="implementation-grid">
+          <!-- Technical Implementation -->
+          <div class="space-y-8">
+            <div class="space-y-6">
+              <div class="flex items-center space-x-4">
+                <div class="step-indicator">1</div>
+                <h3 class="text-2xl font-semibold">ECharts 图表初始化与配置</h3>
+              </div>
+
+              <div class="tech-card p-8 rounded-xl">
+                <p class="text-gray-700 leading-relaxed mb-6">
+                  在 Vue3 的
+                  <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">onMounted</code> 生命周期钩子中初始化 ECharts 实例，
+                  确保 DOM 元素已挂载且可访问。通过
+                  <a href="https://www.oryoy.com/news/vue3-echarts-shi-xian-dong-tai-shu-ju-ke-shi-hua-qing-song-zhang-kong-shi-shi-shu-ju-bian-hua.html" class="citation" target="_blank">响应式数据绑定</a>
+                  实现图表的动态更新。
+                </p>
+
+                <div class="code-block p-6 mb-4">
+                  <pre class="text-sm"><code>// 图表容器引用
+const heartRateChartRef = ref(null);
+let heartRateChart = null;
+
+// 初始化图表
+onMounted(() => {
+  if (heartRateChartRef.value) {
+    heartRateChart = echarts.init(heartRateChartRef.value);
+    // 配置基础选项
+    const option = {
+      tooltip: { trigger: 'axis' },
+      grid: { left: '0%', right: '0%', top: '10%', bottom: '0%', containLabel: true },
+      xAxis: { type: 'category', data: [] },
+      yAxis: { type: 'value', name: '心率 (BPM)' },
+      series: [{ data: [], type: 'line', smooth: true }]
+    };
+    heartRateChart.setOption(option);
+  }
+});</code></pre>
+                </div>
+
+                <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+                  <div class="flex items-start">
+                    <i class="fas fa-info-circle text-blue-400 mt-1 mr-3"></i>
+                    <div>
+                      <p class="text-sm text-blue-700">
+                        <strong>关键点：</strong> 图表配置包含工具提示、网格布局、坐标轴定义和系列数据。
+                        通过
+                        <code class="bg-blue-100 px-1 rounded">containLabel: true</code> 确保标签完整显示。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="flex items-center space-x-4">
+                <div class="step-indicator">2</div>
+                <h3 class="text-2xl font-semibold">响应式数据管理</h3>
+              </div>
+
+              <div class="tech-card p-8 rounded-xl">
+                <p class="text-gray-700 leading-relaxed mb-6">
+                  使用 Vue3 的
+                  <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">ref</code> 创建响应式数组存储心率数据和时间戳，
+                  实现数据驱动的视图更新。参考
+                  <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">动态数据可视化最佳实践</a>。
+                </p>
+
+                <div class="code-block p-6 mb-4">
+                  <pre class="text-sm"><code>// 响应式数据数组
+const heartRateData = ref([]);
+const heartRateTimes = ref([]);
+const MAX_DATA_POINTS = 100;
+
+// 数据更新函数
+const updateHeartRateChart = () => {
+  if (heartRateChart) {
+    const option = {
+      xAxis: { data: heartRateTimes.value },
+      series: [{ data: heartRateData.value }]
+    };
+    heartRateChart.setOption(option);
+  }
+};</code></pre>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="bg-green-50 border-l-4 border-green-400 p-4 rounded">
+                    <div class="flex items-start">
+                      <i class="fas fa-check-circle text-green-400 mt-1 mr-3"></i>
+                      <div>
+                        <p class="text-sm text-green-700">
+                          <strong>优势：</strong> 响应式数据绑定确保视图自动更新
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded">
+                    <div class="flex items-start">
+                      <i class="fas fa-exclamation-triangle text-yellow-400 mt-1 mr-3"></i>
+                      <div>
+                        <p class="text-sm text-yellow-700">
+                          <strong>注意：</strong> 需要手动调用 setOption 触发图表更新
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Implementation -->
+          <div class="space-y-8">
+            <img src="https://kimi-img.moonshot.cn/pub/icon/spinner.svg" alt="Vue3响应式心率监测展示" class="w-full rounded-xl shadow-lg card-hover" size="medium" aspect="wide" style="photo" query="Vue3 心率监测界面" referrerpolicy="no-referrer" />
+
+            <div class="tech-card p-6 rounded-xl">
+              <h4 class="font-semibold text-lg mb-4">数据流处理流程</h4>
+              <div class="space-y-3">
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                  <span class="text-sm">蓝牙设备数据接收</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                  <span class="text-sm">数据解析与处理</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                  <span class="text-sm">响应式数组更新</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                  <span class="text-sm">图表动态渲染</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Data Persistence Section -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">本地数据持久化</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            利用现代浏览器 API 实现 CSV 格式数据的本地文件存储与用户路径选择
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- File System Access -->
+          <div class="tech-card p-8 rounded-xl">
+            <div class="flex items-center space-x-4 mb-6">
+              <div class="feature-icon">
+                <i class="fas fa-folder-open text-xl"></i>
+              </div>
+              <h3 class="text-2xl font-semibold">File System Access API</h3>
+            </div>
+
+            <p class="text-gray-700 leading-relaxed mb-6">
+              使用
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">showSaveFilePicker</code> 方法提供原生文件保存体验，
+              允许用户自定义存储路径和文件名。这是现代 Web 应用处理本地文件操作的最佳实践。
+            </p>
+
+            <div class="code-block p-6 mb-4">
+              <pre class="text-sm"><code>// CSV 数据转换
+const convertToCSV = (data) => {
+  const header = 'Timestamp,HeartRate\n';
+  const rows = data.map(point =>
+    `${point.timestamp},${point.heartRate}`
+  ).join('\n');
+  return header + rows;
+};
+
+// 文件保存函数
+const saveToFile = async (csvContent) => {
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: `heart_rate_${Date.now()}.csv`,
+      types: [{
+        description: 'CSV Files',
+        accept: { 'text/csv': ['.csv'] }
+      }]
+    });
+
+    const writable = await handle.createWritable();
+    await writable.write(csvContent);
+    await writable.close();
+  } catch (error) {
+    console.error('文件保存失败:', error);
+  }
+};</code></pre>
+            </div>
+
+            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+              <div class="flex items-start">
+                <i class="fas fa-lightbulb text-blue-400 mt-1 mr-3"></i>
+                <div>
+                  <p class="text-sm text-blue-700">
+                    <strong>用户体验优化：</strong> 提供默认文件名和时间戳，支持文件类型过滤，确保跨平台兼容性。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fallback Implementation -->
+          <div class="tech-card p-8 rounded-xl">
+            <div class="flex items-center space-x-4 mb-6">
+              <div class="feature-icon">
+                <i class="fas fa-download text-xl"></i>
+              </div>
+              <h3 class="text-2xl font-semibold">兼容性回退方案</h3>
+            </div>
+
+            <p class="text-gray-700 leading-relaxed mb-6">
+              为不支持 File System Access API 的浏览器提供传统下载方案，
+              使用
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">Blob</code> 和
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">createObjectURL</code>
+              实现可靠的文件下载功能。
+            </p>
+
+            <div class="code-block p-6 mb-4">
+              <pre class="text-sm"><code>// 传统下载方案
+const downloadCSV = (csvContent) => {
+  const blob = new Blob([csvContent], {
+    type: 'text/csv;charset=utf-8;'
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `heart_rate_${Date.now()}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+};</code></pre>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-green-50 border-l-4 border-green-400 p-4 rounded">
+                <div class="flex items-start">
+                  <i class="fas fa-check-circle text-green-400 mt-1 mr-3"></i>
+                  <div>
+                    <p class="text-sm text-green-700">
+                      <strong>优势：</strong> 极佳的浏览器兼容性
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="bg-orange-50 border-l-4 border-orange-400 p-4 rounded">
+                <div class="flex items-start">
+                  <i class="fas fa-exclamation-circle text-orange-400 mt-1 mr-3"></i>
+                  <div>
+                    <p class="text-sm text-orange-700">
+                      <strong>限制：</strong> 无法选择保存路径
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Demo -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">交互式训练流程</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            完整的用户交互流程：设备连接 → 数据监测 → 训练控制 → 文件保存
+          </p>
+        </div>
+
+        <div class="tech-card p-8 rounded-xl">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Training Controls -->
+            <div class="space-y-6">
+              <h3 class="text-xl font-semibold">训练控制面板</h3>
+
+              <div class="space-y-4">
+                <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-search"></i>
+                  <span>查找蓝牙设备</span>
+                </button>
+
+                <div class="bg-gray-50 p-4 rounded-lg">
+                  <label class="block text-sm font-medium text-gray-700 mb-2">选择心率设备</label>
+                  <select class="w-full p-2 border border-gray-300 rounded-md">
+                    <option>MP-GT-001</option>
+                    <option>HR-Sensor-002</option>
+                  </select>
+                </div>
+
+                <button class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-play"></i>
+                  <span>开始训练</span>
+                </button>
+
+                <button class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-stop"></i>
+                  <span>结束训练</span>
+                </button>
+
+                <button class="w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-save"></i>
+                  <span>保存数据</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Data Visualization -->
+            <div class="lg:col-span-2">
+              <h3 class="text-xl font-semibold mb-4">实时数据监测</h3>
+              <div class="bg-gray-50 p-6 rounded-lg h-80 flex items-center justify-center">
+                <div class="text-center text-gray-500">
+                  <i class="fas fa-chart-line text-4xl mb-4"></i>
+                  <p>心率数据曲线将在此实时显示</p>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-lg border">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600">当前心率</span>
+                    <span class="text-2xl font-bold text-red-500">72 BPM</span>
+                  </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg border">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600">数据点</span>
+                    <span class="text-2xl font-bold text-blue-500">127</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Best Practices -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">最佳实践与优化</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            性能优化、内存管理和用户体验提升的关键策略
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-tachometer-alt text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">性能优化</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>滑动窗口数据限制（MAX_DATA_POINTS）</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>ECharts 增量更新优化</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>防抖处理高频数据更新</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-shield-alt text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">内存管理</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>组件卸载时销毁图表实例</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>清理 Blob URL 避免内存泄漏</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>响应式引用及时释放</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-user-check text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">用户体验</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>清晰的操作状态反馈</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>响应式布局适配多设备</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>错误处理和边界条件处理</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- References -->
+      <section id="references" class="space-y-8">
+        <h2 class="text-3xl font-bold serif italic text-gray-900">参考资料</h2>
+        <div class="tech-card p-8 rounded-xl">
+          <ul class="space-y-4">
+            <li id="ref-118" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[118]</span>
+              <a href="https://www.oryoy.com/news/vue3-echarts-shi-xian-dong-tai-shu-ju-ke-shi-hua-qing-song-zhang-kong-shi-shi-shu-ju-bian-hua.html" class="citation" target="_blank">
+                Vue3 ECharts 实现动态数据可视化轻松掌控实时数据变化
+              </a>
+            </li>
+            <li id="ref-121" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[121]</span>
+              <a href="https://www.oryoy.com/news/vue3-echarts-qu-xian-tu-qing-song-shi-xian-dong-tai-shu-ju-ke-shi-hua-jie-suo-shu-ju-fen-xi-xin-jing.html" class="citation" target="_blank">
+                Vue3 ECharts 曲线图轻松实现动态数据可视化解锁数据分析新境界
+              </a>
+            </li>
+            <li id="ref-123" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[123]</span>
+              <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">
+                ECharts 在 Vue3 中的集成与使用指南
+              </a>
+            </li>
+            <li id="ref-131" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[131]</span>
+              <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">
+                Vue3 组合式 API 与 ECharts 动态更新实践
+              </a>
+            </li>
+            <li id="ref-119" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[119]</span>
+              <a href="https://blog.csdn.net/weixin_43929450/article/details/122071570" class="citation" target="_blank">
+                ECharts 官方文档与社区资源汇总
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+      <div class="max-w-7xl mx-auto px-8 text-center">
+        <p class="text-gray-400">
+          基于现代 Web 技术栈构建的专业心率监测解决方案
+        </p>
+      </div>
+    </footer>
+  </body>
+
+</html>
+<!DOCTYPE html><html lang="zh-CN"><head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Vue3 蓝牙心率带数据可视化与本地存储实现方案</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;family=Crimson+Text:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+    <style>
+        :root {
+            --primary: #1e293b;
+            --secondary: #475569;
+            --accent: #3b82f6;
+            --surface: #f8fafc;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            color: var(--text);
+            overflow-x: hidden;
+            word-break: break-word;
+        }
+
+        .serif {
+            font-family: 'Crimson Text', serif;
+        }
+
+        .hero-gradient {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(71, 85, 105, 0.9) 100%);
+        }
+
+        .card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .tech-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid var(--border);
+        }
+
+        .implementation-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 1024px) {
+            .implementation-grid {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        .step-indicator {
+            background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+            color: white;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .progress-line {
+            background: linear-gradient(90deg, var(--accent) 0%, #2563eb 100%);
+            height: 2px;
+            border-radius: 1px;
+        }
+
+        .citation {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+            border-bottom: 1px dotted var(--accent);
+        }
+
+        .citation:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .feature-icon {
+            background: linear-gradient(135deg, var(--accent) 0%, #60a5fa 100%);
+            color: white;
+            width: 3rem;
+            height: 3rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 768px) {
+            .hero-gradient .grid {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+            }
+            .hero-gradient h1 {
+                font-size: 2.5rem;
+                line-height: 1.2;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+            }
+            .bento-grid > div {
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero-gradient .px-8 {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            .hero-gradient h1 {
+                font-size: 2rem;
+            }
+            .hero-gradient .text-xl {
+                font-size: 1rem;
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+        }
+    </style>
+  </head>
+
+  <body class="min-h-screen">
+    <!-- Hero Section -->
+    <section class="relative h-[62vh] overflow-hidden">
+      <div class="absolute inset-0">
+        <img src="https://kimi-web-img.moonshot.cn/img/www.polar.com/525d645be973f8d3eb1465da9358837c759cab2a.webp" alt="心率监测技术概念图" class="w-full h-full object-cover opacity-20" size="wallpaper" aspect="wide" query="心率监测技术" referrerpolicy="no-referrer" data-modified="1" data-score="0.00"/>
+      </div>
+      <div class="hero-gradient absolute inset-0"></div>
+
+      <div class="relative z-10 h-full flex items-center">
+        <div class="max-w-7xl mx-auto px-8 w-full">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+            <div class="space-y-6">
+              <h1 class="text-3xl md:text-5xl lg:text-6xl font-bold text-white leading-tight">
+                <em class="serif italic">Vue3 蓝牙心率带</em>
+                <br/>
+                <span class="text-blue-300">数据可视化与存储</span>
+              </h1>
+              <p class="text-lg md:text-xl text-blue-100 leading-relaxed max-w-2xl">
+                基于现代 Web 技术栈，实现实时心率数据监测、动态曲线展示与本地 CSV 文件存储的完整解决方案
+              </p>
+            </div>
+
+            <div class="bento-grid grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-heartbeat text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">实时监测</h3>
+                <p class="text-sm text-gray-600">蓝牙心率带数据实时采集与处理</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-chart-line text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">动态可视化</h3>
+                <p class="text-sm text-gray-600">ECharts 实时曲线图表渲染</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-save text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">本地存储</h3>
+                <p class="text-sm text-gray-600">CSV 格式数据文件导出</p>
+              </div>
+              <div class="tech-card p-6 rounded-xl card-hover">
+                <div class="feature-icon mb-4">
+                  <i class="fas fa-mobile-alt text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-lg mb-2">响应式设计</h3>
+                <p class="text-sm text-gray-600">跨设备适配与优化</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-8 py-16 space-y-16">
+
+      <!-- Core Implementation -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">核心功能实现</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            基于 Vue3 Composition API 的响应式数据管理与 ECharts 动态图表渲染
+          </p>
+        </div>
+
+        <div class="implementation-grid">
+          <!-- Technical Implementation -->
+          <div class="space-y-8">
+            <div class="space-y-6">
+              <div class="flex items-center space-x-4">
+                <div class="step-indicator">1</div>
+                <h3 class="text-2xl font-semibold">ECharts 图表初始化与配置</h3>
+              </div>
+
+              <div class="tech-card p-8 rounded-xl">
+                <p class="text-gray-700 leading-relaxed mb-6">
+                  在 Vue3 的
+                  <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">onMounted</code> 生命周期钩子中初始化 ECharts 实例，
+                  确保 DOM 元素已挂载且可访问。通过
+                  <a href="https://www.oryoy.com/news/vue3-echarts-shi-xian-dong-tai-shu-ju-ke-shi-hua-qing-song-zhang-kong-shi-shi-shu-ju-bian-hua.html" class="citation" target="_blank">响应式数据绑定</a>
+                  实现图表的动态更新。
+                </p>
+
+                <div class="code-block p-6 mb-4">
+                  <pre class="text-sm"><code>// 图表容器引用
+const heartRateChartRef = ref(null);
+let heartRateChart = null;
+
+// 初始化图表
+onMounted(() =&gt; {
+  if (heartRateChartRef.value) {
+    heartRateChart = echarts.init(heartRateChartRef.value);
+    // 配置基础选项
+    const option = {
+      tooltip: { trigger: &#39;axis&#39; },
+      grid: { left: &#39;0%&#39;, right: &#39;0%&#39;, top: &#39;10%&#39;, bottom: &#39;0%&#39;, containLabel: true },
+      xAxis: { type: &#39;category&#39;, data: [] },
+      yAxis: { type: &#39;value&#39;, name: &#39;心率 (BPM)&#39; },
+      series: [{ data: [], type: &#39;line&#39;, smooth: true }]
+    };
+    heartRateChart.setOption(option);
+  }
+});</code></pre>
+                </div>
+
+                <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+                  <div class="flex items-start">
+                    <i class="fas fa-info-circle text-blue-400 mt-1 mr-3"></i>
+                    <div>
+                      <p class="text-sm text-blue-700">
+                        <strong>关键点：</strong> 图表配置包含工具提示、网格布局、坐标轴定义和系列数据。
+                        通过
+                        <code class="bg-blue-100 px-1 rounded">containLabel: true</code> 确保标签完整显示。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="flex items-center space-x-4">
+                <div class="step-indicator">2</div>
+                <h3 class="text-2xl font-semibold">响应式数据管理</h3>
+              </div>
+
+              <div class="tech-card p-8 rounded-xl">
+                <p class="text-gray-700 leading-relaxed mb-6">
+                  使用 Vue3 的
+                  <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">ref</code> 创建响应式数组存储心率数据和时间戳，
+                  实现数据驱动的视图更新。参考
+                  <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">动态数据可视化最佳实践</a>。
+                </p>
+
+                <div class="code-block p-6 mb-4">
+                  <pre class="text-sm"><code>// 响应式数据数组
+const heartRateData = ref([]);
+const heartRateTimes = ref([]);
+const MAX_DATA_POINTS = 100;
+
+// 数据更新函数
+const updateHeartRateChart = () =&gt; {
+  if (heartRateChart) {
+    const option = {
+      xAxis: { data: heartRateTimes.value },
+      series: [{ data: heartRateData.value }]
+    };
+    heartRateChart.setOption(option);
+  }
+};</code></pre>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="bg-green-50 border-l-4 border-green-400 p-4 rounded">
+                    <div class="flex items-start">
+                      <i class="fas fa-check-circle text-green-400 mt-1 mr-3"></i>
+                      <div>
+                        <p class="text-sm text-green-700">
+                          <strong>优势：</strong> 响应式数据绑定确保视图自动更新
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded">
+                    <div class="flex items-start">
+                      <i class="fas fa-exclamation-triangle text-yellow-400 mt-1 mr-3"></i>
+                      <div>
+                        <p class="text-sm text-yellow-700">
+                          <strong>注意：</strong> 需要手动调用 setOption 触发图表更新
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Implementation -->
+          <div class="space-y-8">
+            <img src="https://kimi-web-img.moonshot.cn/img/img4.pconline.com.cn/fceee0677f3e6cf75118096f3818c92dc0e20a8a.jpg" alt="Vue3响应式心率监测展示" class="w-full rounded-xl shadow-lg card-hover" size="medium" aspect="wide" style="photo" query="Vue3 心率监测界面" referrerpolicy="no-referrer" data-modified="1" data-score="0.00"/>
+
+            <div class="tech-card p-6 rounded-xl">
+              <h4 class="font-semibold text-lg mb-4">数据流处理流程</h4>
+              <div class="space-y-3">
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                  <span class="text-sm">蓝牙设备数据接收</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                  <span class="text-sm">数据解析与处理</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                  <span class="text-sm">响应式数组更新</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                  <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                  <span class="text-sm">图表动态渲染</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Data Persistence Section -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">本地数据持久化</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            利用现代浏览器 API 实现 CSV 格式数据的本地文件存储与用户路径选择
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- File System Access -->
+          <div class="tech-card p-8 rounded-xl">
+            <div class="flex items-center space-x-4 mb-6">
+              <div class="feature-icon">
+                <i class="fas fa-folder-open text-xl"></i>
+              </div>
+              <h3 class="text-2xl font-semibold">File System Access API</h3>
+            </div>
+
+            <p class="text-gray-700 leading-relaxed mb-6">
+              使用
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">showSaveFilePicker</code> 方法提供原生文件保存体验，
+              允许用户自定义存储路径和文件名。这是现代 Web 应用处理本地文件操作的最佳实践。
+            </p>
+
+            <div class="code-block p-6 mb-4">
+              <pre class="text-sm"><code>// CSV 数据转换
+const convertToCSV = (data) =&gt; {
+  const header = &#39;Timestamp,HeartRate\n&#39;;
+  const rows = data.map(point =&gt;
+    `${point.timestamp},${point.heartRate}`
+  ).join(&#39;\n&#39;);
+  return header + rows;
+};
+
+// 文件保存函数
+const saveToFile = async (csvContent) =&gt; {
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: `heart_rate_${Date.now()}.csv`,
+      types: [{
+        description: &#39;CSV Files&#39;,
+        accept: { &#39;text/csv&#39;: [&#39;.csv&#39;] }
+      }]
+    });
+
+    const writable = await handle.createWritable();
+    await writable.write(csvContent);
+    await writable.close();
+  } catch (error) {
+    console.error(&#39;文件保存失败:&#39;, error);
+  }
+};</code></pre>
+            </div>
+
+            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+              <div class="flex items-start">
+                <i class="fas fa-lightbulb text-blue-400 mt-1 mr-3"></i>
+                <div>
+                  <p class="text-sm text-blue-700">
+                    <strong>用户体验优化：</strong> 提供默认文件名和时间戳，支持文件类型过滤，确保跨平台兼容性。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fallback Implementation -->
+          <div class="tech-card p-8 rounded-xl">
+            <div class="flex items-center space-x-4 mb-6">
+              <div class="feature-icon">
+                <i class="fas fa-download text-xl"></i>
+              </div>
+              <h3 class="text-2xl font-semibold">兼容性回退方案</h3>
+            </div>
+
+            <p class="text-gray-700 leading-relaxed mb-6">
+              为不支持 File System Access API 的浏览器提供传统下载方案，
+              使用
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">Blob</code> 和
+              <code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">createObjectURL</code>
+              实现可靠的文件下载功能。
+            </p>
+
+            <div class="code-block p-6 mb-4">
+              <pre class="text-sm"><code>// 传统下载方案
+const downloadCSV = (csvContent) =&gt; {
+  const blob = new Blob([csvContent], {
+    type: &#39;text/csv;charset=utf-8;&#39;
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement(&#39;a&#39;);
+  link.href = url;
+  link.download = `heart_rate_${Date.now()}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+};</code></pre>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-green-50 border-l-4 border-green-400 p-4 rounded">
+                <div class="flex items-start">
+                  <i class="fas fa-check-circle text-green-400 mt-1 mr-3"></i>
+                  <div>
+                    <p class="text-sm text-green-700">
+                      <strong>优势：</strong> 极佳的浏览器兼容性
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="bg-orange-50 border-l-4 border-orange-400 p-4 rounded">
+                <div class="flex items-start">
+                  <i class="fas fa-exclamation-circle text-orange-400 mt-1 mr-3"></i>
+                  <div>
+                    <p class="text-sm text-orange-700">
+                      <strong>限制：</strong> 无法选择保存路径
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Demo -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">交互式训练流程</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            完整的用户交互流程：设备连接 → 数据监测 → 训练控制 → 文件保存
+          </p>
+        </div>
+
+        <div class="tech-card p-8 rounded-xl">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Training Controls -->
+            <div class="space-y-6">
+              <h3 class="text-xl font-semibold">训练控制面板</h3>
+
+              <div class="space-y-4">
+                <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-search"></i>
+                  <span>查找蓝牙设备</span>
+                </button>
+
+                <div class="bg-gray-50 p-4 rounded-lg">
+                  <label class="block text-sm font-medium text-gray-700 mb-2">选择心率设备</label>
+                  <select class="w-full p-2 border border-gray-300 rounded-md">
+                    <option>MP-GT-001</option>
+                    <option>HR-Sensor-002</option>
+                  </select>
+                </div>
+
+                <button class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-play"></i>
+                  <span>开始训练</span>
+                </button>
+
+                <button class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-stop"></i>
+                  <span>结束训练</span>
+                </button>
+
+                <button class="w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <i class="fas fa-save"></i>
+                  <span>保存数据</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Data Visualization -->
+            <div class="lg:col-span-2">
+              <h3 class="text-xl font-semibold mb-4">实时数据监测</h3>
+              <div class="bg-gray-50 p-6 rounded-lg h-80 flex items-center justify-center">
+                <div class="text-center text-gray-500">
+                  <i class="fas fa-chart-line text-4xl mb-4"></i>
+                  <p>心率数据曲线将在此实时显示</p>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-lg border">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600">当前心率</span>
+                    <span class="text-2xl font-bold text-red-500">72 BPM</span>
+                  </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg border">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600">数据点</span>
+                    <span class="text-2xl font-bold text-blue-500">127</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Best Practices -->
+      <section class="space-y-12">
+        <div class="text-center space-y-4">
+          <h2 class="text-4xl font-bold serif italic text-gray-900">最佳实践与优化</h2>
+          <p class="text-xl text-gray-600 max-w-3xl mx-auto">
+            性能优化、内存管理和用户体验提升的关键策略
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-tachometer-alt text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">性能优化</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>滑动窗口数据限制（MAX_DATA_POINTS）</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>ECharts 增量更新优化</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>防抖处理高频数据更新</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-shield-alt text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">内存管理</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>组件卸载时销毁图表实例</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>清理 Blob URL 避免内存泄漏</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>响应式引用及时释放</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="tech-card p-6 rounded-xl card-hover">
+            <div class="feature-icon mb-4">
+              <i class="fas fa-user-check text-xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold mb-3">用户体验</h3>
+            <ul class="space-y-2 text-sm text-gray-600">
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>清晰的操作状态反馈</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>响应式布局适配多设备</span>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fas fa-check text-green-500 mt-1 text-xs"></i>
+                <span>错误处理和边界条件处理</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- References -->
+      <section id="references" class="space-y-8">
+        <h2 class="text-3xl font-bold serif italic text-gray-900">参考资料</h2>
+        <div class="tech-card p-8 rounded-xl">
+          <ul class="space-y-4">
+            <li id="ref-118" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[118]</span>
+              <a href="https://www.oryoy.com/news/vue3-echarts-shi-xian-dong-tai-shu-ju-ke-shi-hua-qing-song-zhang-kong-shi-shi-shu-ju-bian-hua.html" class="citation" target="_blank">
+                Vue3 ECharts 实现动态数据可视化轻松掌控实时数据变化
+              </a>
+            </li>
+            <li id="ref-121" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[121]</span>
+              <a href="https://www.oryoy.com/news/vue3-echarts-qu-xian-tu-qing-song-shi-xian-dong-tai-shu-ju-ke-shi-hua-jie-suo-shu-ju-fen-xi-xin-jing.html" class="citation" target="_blank">
+                Vue3 ECharts 曲线图轻松实现动态数据可视化解锁数据分析新境界
+              </a>
+            </li>
+            <li id="ref-123" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[123]</span>
+              <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">
+                ECharts 在 Vue3 中的集成与使用指南
+              </a>
+            </li>
+            <li id="ref-131" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[131]</span>
+              <a href="https://blog.csdn.net/2401_85751940/article/details/147678222" class="citation" target="_blank">
+                Vue3 组合式 API 与 ECharts 动态更新实践
+              </a>
+            </li>
+            <li id="ref-119" class="flex items-start space-x-3">
+              <span class="text-blue-600 font-semibold">[119]</span>
+              <a href="https://blog.csdn.net/weixin_43929450/article/details/122071570" class="citation" target="_blank">
+                ECharts 官方文档与社区资源汇总
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+      <div class="max-w-7xl mx-auto px-8 text-center">
+        <p class="text-gray-400">
+          基于现代 Web 技术栈构建的专业心率监测解决方案
+        </p>
+      </div>
+    </footer>
+
+
+</body></html>
